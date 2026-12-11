@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>吹奏楽部 入室テスト</title>
+  <style>
+    body { margin:0; background:#edf5f1; color:#19382f; font:16px/1.55 system-ui,sans-serif }
+    main { max-width:32rem; margin:6vh auto; padding:1.25rem }
+    section { background:white; border:1px solid #bdd1c6; border-radius:1rem; padding:1.5rem }
+    h1 { margin:0 0 1rem; line-height:1.2 }
+    label { display:block; margin-top:1rem; font-weight:650 }
+    input,button { font:inherit; border:1px solid #557568; border-radius:.5rem; padding:.65rem }
+    input { box-sizing:border-box; width:100%; margin-top:.25rem }
+    button { margin-top:1rem; background:#14624d; color:white }
+    button:disabled { opacity:.65 }
+    output { display:block; margin-top:1rem }
+  </style>
+</head>
+<body>
+<main><section>
+  <h1>吹奏楽部 入室テスト</h1>
+  <p>招待キーとThreadsユーザー名で、テスト画面まで進めるか確認します。</p>
+  <form id="entry">
+    <label for="invite">招待キー</label>
+    <input id="invite" type="password" autocomplete="off" maxlength="36" required>
+    <label for="username">Threadsユーザー名</label>
+    <input id="username" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80" required>
+    <button disabled>入室テスト</button>
+  </form>
+  <output id="result" role="status"></output>
+</section></main>
+<script>
+  const pilotEndpoint = 'https://rfoxvtqefphbnrmacjxn.supabase.co/functions/v1/pilot-room-entry';
+  const form = document.querySelector('#entry');
+  const button = form.querySelector('button');
+  const result = document.querySelector('#result');
+  const labels = {
+    reached: 'テスト画面に到達しました',
+    missing: 'Museの名簿に一致するユーザー名がありません',
+    invalid: 'Threadsユーザー名の入力形式を確認してください',
+  };
+  if (location.origin === 'https://shuhei5296.github.io') button.disabled = false;
+  else result.textContent = '入室テストの準備中です。';
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (button.disabled) return;
+    button.disabled = true;
+    result.textContent = '確認中…';
+    try {
+      const response = await fetch(pilotEndpoint, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          invite: document.querySelector('#invite').value.trim(),
+          username: document.querySelector('#username').value,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'テストを実行できませんでした');
+      result.textContent = labels[data.stage] + ' ｜ 受付番号 ' + data.reference;
+    } catch (error) {
+      result.textContent = error instanceof TypeError ? '検証先に接続できません。運営にお知らせください。' : error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
