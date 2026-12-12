@@ -31,12 +31,14 @@
     <button disabled>入室テスト</button>
   </form>
   <output id="result" role="status"></output>
+  <p><a id="join" hidden rel="noreferrer">Zoomに入る</a></p>
 </section></main>
 <script>
   const pilotEndpoint = 'https://rfoxvtqefphbnrmacjxn.supabase.co/functions/v1/pilot-room-entry';
   const form = document.querySelector('#entry');
   const button = form.querySelector('button');
   const result = document.querySelector('#result');
+  const join = document.querySelector('#join');
   const labels = {
     reached: 'テスト画面に到達しました',
     missing: 'Museの名簿に一致するユーザー名がありません',
@@ -50,6 +52,8 @@
     if (button.disabled) return;
     button.disabled = true;
     result.textContent = '確認中…';
+    join.hidden = true;
+    join.removeAttribute('href');
     try {
       const response = await fetch(pilotEndpoint, {
         method: 'POST',
@@ -62,6 +66,13 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'テストを実行できませんでした');
       result.textContent = labels[data.stage] + ' ｜ 受付番号 ' + data.reference;
+      if (data.stage === 'reached' && typeof data.join_url === 'string') {
+        const url = new URL(data.join_url);
+        if (url.protocol === 'https:' && url.hostname.endsWith('.zoom.us')) {
+          join.href = url.href;
+          join.hidden = false;
+        }
+      }
     } catch (error) {
       result.textContent = error instanceof TypeError ? '検証先に接続できません。運営にお知らせください。' : error.message;
     } finally {
