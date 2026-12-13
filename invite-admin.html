@@ -8,6 +8,10 @@
 <button>発行</button><output id="status" role="status"></output></form>
 <section id="notice" aria-labelledby="notice-heading" hidden>
 <h2 id="notice-heading">Threadsお知らせ文</h2>
+<label for="issued-key">発行した招待キー</label>
+<input id="issued-key" type="text" readonly autocomplete="off">
+<button type="button" id="key-copy">招待キーだけコピー</button>
+<output id="key-copy-status" role="status"></output>
 <label for="notice-mode">文面の種類</label>
 <select id="notice-mode"><option value="group">パートチャット用</option><option value="dm">個別DM用</option></select>
 <p id="share-warning"></p>
@@ -32,7 +36,7 @@ function renderNotice(){
   '🎶【Threads吹奏楽部｜Zoom部室のご案内】','',greeting,
   'Zoom部室の招待キーを発行しました✨','',
   ...(scope ? [scope] : []),
-  '🔑 招待キー：'+invite,'🏫 部室入口：',entryUrl,'',
+  '🔑 招待キー',invite,'','🏫 部室入口：',entryUrl,'',
   '① 招待キーを貼り付ける','② 自分のThreadsユーザー名を入力',
   '③「入室を確認」を押す','④「Zoomに入る」を押す','',
   '待機室でホストの入室許可をお待ちください🎶',
@@ -64,6 +68,7 @@ function showNotice(result, requestedAudience){
    region ? option.text+'のみなさん！' : '部員のみなさん！',
   groupAllowed,expiry
  };
+ field('issued-key').value=result.invite;
  field('notice-mode').options[0].disabled=!groupAllowed;
  field('notice-mode').value=groupAllowed ? 'group' : 'dm';
  renderNotice();
@@ -71,22 +76,25 @@ function showNotice(result, requestedAudience){
 }
 
 field('notice-mode').addEventListener('change',renderNotice);
-field('notice-copy').addEventListener('click',async()=>{
- const notice=field('notice-text');
+async function copyValue(inputId,statusId,label){
+ const notice=field(inputId);
+ const status=field(statusId);
  const value=notice.value;
  if(!issuedNotice || !value) return;
- field('copy-status').textContent='';
+ status.textContent='';
  try{
   await navigator.clipboard.writeText(value);
-  if(notice.value===value) field('copy-status').textContent='お知らせ文をコピーしました。';
+  if(notice.value===value) status.textContent=label+'をコピーしました。';
  }catch{
   if(notice.value!==value) return;
   notice.focus();
   notice.select();
   notice.setSelectionRange(0,value.length);
-  field('copy-status').textContent='自動コピーできませんでした。選択した文章を端末の「コピー」でコピーしてください。';
+  status.textContent='自動コピーできませんでした。選択した内容を端末の「コピー」でコピーしてください。';
  }
-});
+}
+field('notice-copy').addEventListener('click',()=>copyValue('notice-text','copy-status','お知らせ文'));
+field('key-copy').addEventListener('click',()=>copyValue('issued-key','key-copy-status','招待キー'));
 
 field('issue').addEventListener('submit',async e=>{
  e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;
@@ -94,15 +102,18 @@ field('issue').addEventListener('submit',async e=>{
  issuedNotice=null;
  field('notice').hidden=true;
  field('notice-text').value='';
+ field('issued-key').value='';
+ field('key-copy-status').textContent='';
  field('copy-status').textContent='';
  field('status').textContent='発行中…';
  try{
   const response=await fetch('https://rfoxvtqefphbnrmacjxn.supabase.co/functions/v1/pilot-issue-invite',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operator:field('operator').value.trim(),audience:requestedAudience,hours:Number(field('hours').value)})});
   const result=await response.json();
   if(!response.ok) throw Error(result.error||'発行できませんでした');
-  field('status').textContent=result.invite+' ｜ '+result.hours+'時間・'+result.attempts+'回まで';
+  field('status').textContent=result.invite+' ｜ '+result.hours+'時間有効';
   showNotice(result,requestedAudience);
  }catch(error){field('status').textContent=error.message;}
  finally{button.disabled=false;}
 });
 </script></html>
+
