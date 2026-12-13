@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
-  <title>吹奏楽部 入室テスト</title>
+  <title>吹奏楽部 Zoom部室</title>
   <style>
     body { margin:0; background:#edf5f1; color:#19382f; font:16px/1.55 system-ui,sans-serif }
     main { max-width:32rem; margin:6vh auto; padding:1.25rem }
@@ -21,14 +21,14 @@
 </head>
 <body>
 <main><section>
-  <h1>吹奏楽部 入室テスト</h1>
-  <p>招待キーとThreadsユーザー名で、テスト画面まで進めるか確認します。</p>
+  <h1>吹奏楽部 Zoom部室</h1>
+  <p>招待キーとThreadsユーザー名を入力して、Zoom部室に進みます。</p>
   <form id="entry">
     <label for="invite">招待キー</label>
     <input id="invite" type="password" autocomplete="off" maxlength="36" required>
     <label for="username">Threadsユーザー名</label>
     <input id="username" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80" required>
-    <button disabled>入室テスト</button>
+    <button disabled>入室を確認</button>
   </form>
   <output id="result" role="status"></output>
   <p><a id="join" hidden rel="noreferrer">Zoomに入る</a></p>
@@ -40,14 +40,13 @@
   const result = document.querySelector('#result');
   const join = document.querySelector('#join');
   const labels = {
-    reached: 'テスト画面に到達しました',
     missing: 'Museの名簿に一致するユーザー名がありません',
     wrong_part: 'この招待キーの対象パートと、Muse名簿の所属が一致しません',
     wrong_region: 'この招待キーの対象地域と、Muse名簿の登録地域が一致しません',
     invalid: 'Threadsユーザー名の入力形式を確認してください',
   };
   if (location.origin === 'https://shuhei5296.github.io') button.disabled = false;
-  else result.textContent = '入室テストの準備中です。';
+  else result.textContent = '部室の入口を準備中です。';
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -66,13 +65,14 @@
         }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'テストを実行できませんでした');
-      result.textContent = labels[data.stage] + ' ｜ 受付番号 ' + data.reference;
+      if (!response.ok) throw new Error(data.error || '入室を確認できませんでした');
+      result.textContent = (data.stage === 'reached' ? 'Zoomの参加リンクを利用できません。運営にお知らせください。' : (labels[data.stage] || '入室を確認できませんでした')) + ' ｜ 受付番号 ' + data.reference;
       if (data.stage === 'reached' && typeof data.join_url === 'string') {
         const url = new URL(data.join_url);
         if (url.protocol === 'https:' && url.hostname.endsWith('.zoom.us')) {
           join.href = url.href;
           join.hidden = false;
+          result.textContent = 'Zoomへの入室準備が整いました。';
         }
       }
     } catch (error) {
