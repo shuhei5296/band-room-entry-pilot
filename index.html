@@ -31,6 +31,13 @@
     <button disabled>入室を確認</button>
   </form>
   <output id="result" role="status"></output>
+  <div id="zoom-name-panel" hidden>
+    <label for="zoom-name">🎵 Zoomで使用する名前</label>
+    <input id="zoom-name" readonly autocomplete="off">
+    <button id="copy-name" type="button">名前をコピー</button>
+    <p id="copy-status" role="status"></p>
+    <p>ログイン済みなど、Zoomで名前の入力欄が表示されない場合があります。待機室ではホストの確認をお待ちください。</p>
+  </div>
   <p><a id="join" hidden rel="noreferrer">Zoomに入る</a></p>
 </section></main>
 <script>
@@ -39,6 +46,56 @@
   const button = form.querySelector('button');
   const result = document.querySelector('#result');
   const join = document.querySelector('#join');
+  const inviteInput = document.querySelector('#invite');
+  const usernameInput = document.querySelector('#username');
+  const namePanel = document.querySelector('#zoom-name-panel');
+  const zoomName = document.querySelector('#zoom-name');
+  const copyStatus = document.querySelector('#copy-status');
+  const invalidKeyMessage = 'この招待キーは見つからないか、有効期限・利用回数を超えています。';
+  // Stable codes supplied by the roster check. Each prefix includes its period.
+  const instrumentPrefixes = new Map([
+    ['flute', 'fl.'], ['piccolo', 'picc.'], ['oboe', 'ob.'], ['bassoon', 'bsn.'],
+    ['clarinet', 'cl.'], ['bass_clarinet', 'bcl.'], ['soprano_sax', 'ssax.'],
+    ['alto_sax', 'asax.'], ['tenor_sax', 'tsax.'], ['baritone_sax', 'bsax.'],
+    ['sax', 'sax.'], ['trumpet', 'tp.'], ['horn', 'hr.'], ['trombone', 'tb.'],
+    ['euphonium', 'eup.'], ['tuba', 'tuba.'], ['contrabass', 'cb.'], ['percussion', 'perc.'],
+  ]);
+  let inputVersion = 0;
+
+  function clearEntry() {
+    namePanel.hidden = true;
+    zoomName.value = '';
+    copyStatus.textContent = '';
+    join.hidden = true;
+    join.removeAttribute('href');
+  }
+
+  for (const input of [inviteInput, usernameInput]) {
+    input.addEventListener('input', () => {
+      inputVersion++;
+      clearEntry();
+      result.textContent = '';
+    });
+  }
+
+  document.querySelector('#copy-name').addEventListener('click', async () => {
+    if (namePanel.hidden || !zoomName.value) return;
+    const value = zoomName.value;
+    const version = inputVersion;
+    try {
+      await navigator.clipboard.writeText(value);
+      if (inputVersion === version && zoomName.value === value) {
+        copyStatus.textContent = 'コピーしました！ Zoomで名前の入力欄が出た場合は貼り付けてください。';
+      }
+    } catch {
+      if (inputVersion !== version || zoomName.value !== value) return;
+      zoomName.focus();
+      zoomName.select();
+      zoomName.setSelectionRange(0, value.length);
+      copyStatus.textContent = '自動コピーできませんでした。名前欄を長押しするか、選択した名前を手動でコピーしてください。';
+    }
+  });
+
   const labels = {
     missing: 'Museの名簿に一致するユーザー名がありません',
     wrong_part: 'この招待キーの対象パートと、Muse名簿の所属が一致しません',
@@ -53,29 +110,44 @@
     if (button.disabled) return;
     button.disabled = true;
     result.textContent = '確認中…';
-    join.hidden = true;
-    join.removeAttribute('href');
+    clearEntry();
+    const version = ++inputVersion;
+    const username = usernameInput.value;
     try {
       const response = await fetch(pilotEndpoint, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
-          invite: document.querySelector('#invite').value.trim(),
-          username: document.querySelector('#username').value,
+          invite: inviteInput.value.trim(),
+          username,
         }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || '入室を確認できませんでした');
+      if (version !== inputVersion) return;
+      if (!response.ok) {
+        const message = data.error === invalidKeyMessage
+          ? 'この招待キーは利用できません。新しいキーを運営にご確認ください。'
+          : data.error;
+        throw new Error(message || '入室を確認できませんでした');
+      }
       result.textContent = (data.stage === 'reached' ? 'Zoomの参加リンクを利用できません。運営にお知らせください。' : (labels[data.stage] || '入室を確認できませんでした')) + ' ｜ 受付番号 ' + data.reference;
       if (data.stage === 'reached' && typeof data.join_url === 'string') {
         const url = new URL(data.join_url);
         if (url.protocol === 'https:' && url.hostname.endsWith('.zoom.us')) {
           join.href = url.href;
           join.hidden = false;
-          result.textContent = 'Zoomへの入室準備が整いました。';
+          result.textContent = '✅ 名簿照合が完了しました！';
+          // The Edge function normalizes this same request value before checking the roster.
+          const matchedUsername = username.normalize('NFKC').trim().replace(/^@/, '').toLowerCase();
+          if (/^[a-z0-9._]{1,30}$/.test(matchedUsername)) {
+            const prefix = instrumentPrefixes.get(data.instrument_code) ?? '';
+            zoomName.value = prefix + '@' + matchedUsername;
+            namePanel.hidden = false;
+          }
         }
       }
     } catch (error) {
+      if (version !== inputVersion) return;
       result.textContent = error instanceof TypeError ? '検証先に接続できません。運営にお知らせください。' : error.message;
     } finally {
       button.disabled = false;
