@@ -34,6 +34,7 @@
   <div id="zoom-name-panel" hidden>
     <label for="zoom-name">🎵 Zoomで使用する名前</label>
     <input id="zoom-name" readonly autocomplete="off">
+    <p id="part-note" hidden><small>※先頭の略称は所属パートの代表表記です。個別の担当楽器を示すものではありません。</small></p>
     <button id="copy-name" type="button">名前をコピー</button>
     <p id="copy-status" role="status"></p>
     <p>ログイン済みなど、Zoomで名前の入力欄が表示されない場合があります。待機室ではホストの確認をお待ちください。</p>
@@ -51,6 +52,7 @@
   const namePanel = document.querySelector('#zoom-name-panel');
   const zoomName = document.querySelector('#zoom-name');
   const copyStatus = document.querySelector('#copy-status');
+  const partNote = document.querySelector('#part-note');
   const invalidKeyMessage = 'この招待キーは見つからないか、有効期限・利用回数を超えています。';
   // Stable codes supplied by the roster check. Each prefix includes its period.
   const instrumentPrefixes = new Map([
@@ -60,10 +62,14 @@
     ['sax', 'sax.'], ['trumpet', 'tp.'], ['horn', 'hr.'], ['trombone', 'tb.'],
     ['euphonium', 'eup.'], ['tuba', 'tuba.'], ['contrabass', 'cb.'], ['percussion', 'perc.'],
   ]);
+  const partPrefixes = new Map([
+    ['flute', 'fl.'], ['clarinet', 'cl.'], ['trumpet', 'tp.'], ['sax', 'sax.'],
+  ]);
   let inputVersion = 0;
 
   function clearEntry() {
     namePanel.hidden = true;
+    partNote.hidden = true;
     zoomName.value = '';
     copyStatus.textContent = '';
     join.hidden = true;
@@ -140,7 +146,9 @@
           // The Edge function normalizes this same request value before checking the roster.
           const matchedUsername = username.normalize('NFKC').trim().replace(/^@/, '').toLowerCase();
           if (/^[a-z0-9._]{1,30}$/.test(matchedUsername)) {
-            const prefix = instrumentPrefixes.get(data.instrument_code) ?? '';
+            const partPrefix = partPrefixes.get(data.part_code);
+            const prefix = partPrefix ?? instrumentPrefixes.get(data.instrument_code) ?? '';
+            partNote.hidden = !partPrefix;
             zoomName.value = prefix + '@' + matchedUsername;
             namePanel.hidden = false;
           }
