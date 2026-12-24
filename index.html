@@ -67,6 +67,16 @@
   ]);
   let inputVersion = 0;
 
+  // Read a shared invitation locally; never submit it automatically.
+  if (location.hash.startsWith('#key=')) {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const key = params.get('key');
+    if (params.getAll('key').length === 1 && /^[A-Fa-f0-9]{4}(?:-[A-Fa-f0-9]{4}){3}$/.test(key || '')) {
+      inviteInput.value = key;
+    }
+    history.replaceState(history.state, '', location.pathname + location.search);
+  }
+
   function clearEntry() {
     namePanel.hidden = true;
     partNote.hidden = true;
