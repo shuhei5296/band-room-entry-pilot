@@ -12,6 +12,10 @@
 <input id="issued-key" type="text" readonly autocomplete="off">
 <button type="button" id="key-copy">招待キーだけコピー</button>
 <output id="key-copy-status" role="status"></output>
+<label for="issued-url">招待キー付きURL</label>
+<input id="issued-url" type="text" readonly autocomplete="off">
+<button type="button" id="url-copy">招待キー付きURLをコピー</button>
+<output id="url-copy-status" role="status"></output>
 <label for="notice-mode">文面の種類</label>
 <select id="notice-mode"><option value="group">パートチャット用</option><option value="dm">個別DM用</option></select>
 <p id="share-warning"></p>
@@ -24,6 +28,7 @@
 const field=id=>document.getElementById(id);
 const entryUrl='https://shuhei5296.github.io/band-room-entry-pilot/';
 let issuedNotice=null;
+const inviteUrl=key=>entryUrl+'#key='+encodeURIComponent(key);
 
 function renderNotice(){
  const {invite, scope, groupGreeting, groupAllowed, expiry}=issuedNotice;
@@ -36,9 +41,10 @@ function renderNotice(){
   '🎶【Threads吹奏楽部｜Zoom部室のご案内】','',greeting,
   'Zoom部室の招待キーを発行しました✨','',
   ...(scope ? [scope] : []),
-  '🔑 招待キー',invite,'','🏫 部室入口：',entryUrl,'',
-  '① 招待キーを貼り付ける','② 自分のThreadsユーザー名を入力',
-  '③「入室を確認」を押す','④「Zoomに入る」を押す','',
+  '🏫 部室入口（招待キー付き）：',inviteUrl(invite),'',
+  '① 上のURLを開く','② 自分のThreadsユーザー名を入力',
+  '③「入室を確認」を押す','④「名前をコピー」を押す','⑤「Zoomに入る」を押す','',
+  '必要に応じてZoomの名前をコピーした名前に変更してください。','',
   '待機室でホストの入室許可をお待ちください🎶',
   ...(expiry ? ['', '※有効期限：'+expiry] : [])
  ].join('\n');
@@ -69,6 +75,7 @@ function showNotice(result, requestedAudience){
   groupAllowed,expiry
  };
  field('issued-key').value=result.invite;
+ field('issued-url').value=inviteUrl(result.invite);
  field('notice-mode').options[0].disabled=!groupAllowed;
  field('notice-mode').value=groupAllowed ? 'group' : 'dm';
  renderNotice();
@@ -95,6 +102,7 @@ async function copyValue(inputId,statusId,label){
 }
 field('notice-copy').addEventListener('click',()=>copyValue('notice-text','copy-status','お知らせ文'));
 field('key-copy').addEventListener('click',()=>copyValue('issued-key','key-copy-status','招待キー'));
+field('url-copy').addEventListener('click',()=>copyValue('issued-url','url-copy-status','招待キー付きURL'));
 
 field('issue').addEventListener('submit',async e=>{
  e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;
@@ -103,6 +111,8 @@ field('issue').addEventListener('submit',async e=>{
  field('notice').hidden=true;
  field('notice-text').value='';
  field('issued-key').value='';
+ field('issued-url').value='';
+ field('url-copy-status').textContent='';
  field('key-copy-status').textContent='';
  field('copy-status').textContent='';
  field('status').textContent='発行中…';
