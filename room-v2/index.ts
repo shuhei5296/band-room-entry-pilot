@@ -1,7 +1,8 @@
 const rosterUrl = 'https://api.github.com/repos/shuhei5296/threads-band-roster-sync/contents/roster/members.csv?ref=main';
 const unavailable = '現在、名簿を確認できません。時間をおいて再度お試しください';
 const usernamePattern = /^[a-z0-9._]{1,30}$/;
-const normalize = (value: string) => value.normalize('NFKC').trim().replace(/^@/, '').toLowerCase();
+const normalize = (value: string) => value.replace(/[Ａ-Ｚａ-ｚ０-９＠．＿]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .trim().replace(/^@/, '').replace(/[A-Z]/g, ch => ch.toLowerCase());
 const areas = new Set(['北海道','東北','関東','中部','東海','近畿','中国','四国','九州・沖縄']);
 const prefectures = new Set(['北海道','青森','岩手','宮城','秋田','山形','福島','茨城','栃木','群馬','埼玉','千葉','東京','神奈川','新潟','富山','石川','福井','山梨','長野','岐阜','静岡','愛知','三重','滋賀','京都','大阪','兵庫','奈良','和歌山','鳥取','島根','岡山','広島','山口','徳島','香川','愛媛','高知','福岡','佐賀','長崎','熊本','大分','宮崎','鹿児島','沖縄']);
 
