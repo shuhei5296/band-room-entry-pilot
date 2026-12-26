@@ -2,27 +2,28 @@ const rosterUrl = 'https://api.github.com/repos/shuhei5296/threads-band-roster-s
 const unavailable = '現在、名簿を確認できません。時間をおいて再度お試しください';
 const usernamePattern = /^[a-z0-9._]{1,30}$/;
 const normalize = (value: string) => value.normalize('NFKC').trim().replace(/^@/, '').toLowerCase();
-const regions = new Map([
-  ['北海道','hokkaido'], ['東北','tohoku'], ['関東','kanto'], ['中部','chubu'],
-  ['近畿','kinki'], ['中国','chugoku'], ['四国','shikoku'], ['九州・沖縄','kyushu_okinawa'],
-]);
+const areas = new Set(['北海道','東北','関東','中部','東海','近畿','中国','四国','九州・沖縄']);
+const prefectures = new Set(['北海道','青森','岩手','宮城','秋田','山形','福島','茨城','栃木','群馬','埼玉','千葉','東京','神奈川','新潟','富山','石川','福井','山梨','長野','岐阜','静岡','愛知','三重','滋賀','京都','大阪','兵庫','奈良','和歌山','鳥取','島根','岡山','広島','山口','徳島','香川','愛媛','高知','福岡','佐賀','長崎','熊本','大分','宮崎','鹿児島','沖縄']);
 
 // Strict CSV state machine. A closing quote must be followed by a delimiter or EOF.
 function parseRoster(csv: string, username: string) {
   const seen = new Set<string>();
-  let member: {part: string; region: string} | undefined;
+  let member: {part: string; prefecture: string; area: string} | undefined;
   let field = '', row: string[] = [], state = 'start', header = false;
   function finishRow() {
     row.push(field);
-    if (row.length !== 5) throw Error();
+    if (row.length !== 7) throw Error();
     if (!header) {
-      if (row.join(',') !== 'username,main_part,status,needs_confirmation,region') throw Error();
+      if (row.join(',') !== 'username,main_part,status,needs_confirmation,region,region_normalized,region_area') throw Error();
       header = true;
     } else {
       const id = normalize(row[0]);
       if (!usernamePattern.test(id) || seen.has(id) || !row[1].trim() || row[0].includes('@')) throw Error();
       seen.add(id);
-      if (id === username) member = {part: row[1], region: regions.get(row[4]) ?? ''};
+      const [prefecture, area] = row.slice(5);
+      if ((prefecture && !prefectures.has(prefecture)) || (area && !areas.has(area)) ||
+          (!row[4] && (prefecture || area)) || (prefecture && !area)) throw Error();
+      if (id === username) member = {part: row[1], prefecture, area};
     }
     field = '';
     row = [];
@@ -133,7 +134,7 @@ Deno.serve(async (req) => {
     try {
       result = await rpc('pilot_room_entry_v3',{
         invite_hash:hash, username_input:username, receipt_id:reference,
-        member_part:member?.part ?? null, member_region:member?.region ?? ''
+        member_part:member?.part ?? null, member_region:member?.area ?? '', member_prefecture:member?.prefecture ?? ''
       });
     } catch { return send(503,{error:'検証先に接続できません'}); }
     const {stage,join_url,instrument_code,part_code}=result;
