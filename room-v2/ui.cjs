@@ -2,14 +2,14 @@ const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
 const {execFileSync} = require('node:child_process');
 const base = 'https://shuhei5296.github.io/band-room-entry-pilot/';
-const source = name => execFileSync('git',['show','HEAD:'+name],{cwd:__dirname,encoding:'utf8'});
+const source = name => name==='invite-admin.html' ? require('node:fs').readFileSync(__dirname+'/../invite-admin.html','utf8') : execFileSync('git',['show','HEAD:'+name],{cwd:__dirname,encoding:'utf8'});
 const key = 'abcd-1234-abcd-1234';
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.BROWSER_PATH});
  try {
   for(const width of [390,412,1280]){
    const ctx=await browser.newContext({viewport:{width,height:844},permissions:['clipboard-read','clipboard-write']});
-   let calls=0;
+   let calls=0, issued;
    await ctx.route('**/*', async route=>{
      const url=route.request().url();
      if(url===base||url===base+'invite-admin.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:source(url===base?'index.html':'invite-admin.html')});
@@ -17,7 +17,10 @@ const key = 'abcd-1234-abcd-1234';
        calls++;
        return route.fulfill({json:{stage:'reached',reference:crypto.randomUUID(),join_url:'https://example.zoom.us/j/123',part_code:'flute'},headers:{'Access-Control-Allow-Origin':'*'}});
      }
-     if(url.endsWith('/pilot-issue-invite'))return route.fulfill({json:{invite:key,hours:24,audience:'all'},headers:{'Access-Control-Allow-Origin':'*'}});
+     if(url.endsWith('/pilot-issue-invite')){
+       issued=route.request().postDataJSON().audience;
+       return route.fulfill({json:{invite:key,hours:24,audience:issued},headers:{'Access-Control-Allow-Origin':'*'}});
+     }
      return route.abort();
    });
    const page=await ctx.newPage();
@@ -36,7 +39,15 @@ const key = 'abcd-1234-abcd-1234';
    assert.equal(await page.locator('#zoom-name-panel').isVisible(),false);
    await page.goto(base+'invite-admin.html');
    await page.locator('#operator').fill('mock');
-   await page.locator('#issue button').click();
+   assert.equal(await page.locator('option[value^="region:area:"]').count(),9);
+   assert.equal(await page.locator('option[value^="region:pref:"]').count(),47);
+   for(const scope of ['region:area:北海道','region:pref:北海道','region:area:東海']){
+     await page.locator('#audience').selectOption(scope);
+     await page.locator('#issue button').click();
+     await page.waitForFunction(()=>document.querySelector('#issue button').disabled===false);
+     assert.equal(issued,scope);
+     assert.ok((await page.locator('#notice-text').inputValue()).includes(scope.split(':').at(-1)));
+   }
    await page.locator('#notice-copy').waitFor({timeout:5000});
    assert.equal(await page.locator('#issued-url').inputValue(),base+'#key='+key);
    await page.locator('#notice-copy').click();
