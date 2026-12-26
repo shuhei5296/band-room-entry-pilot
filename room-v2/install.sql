@@ -30,7 +30,7 @@ begin
   return case when n > 60 then 'limited' else 'valid' end;
 end $$;
 
-CREATE FUNCTION public.pilot_room_entry_v3(invite_hash text, username_input text, receipt_id uuid, member_part text, member_region text)
+CREATE FUNCTION public.pilot_room_entry_v3(invite_hash text, username_input text, receipt_id uuid, member_part text, member_region text, member_prefecture text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SET search_path TO ''
@@ -46,7 +46,7 @@ begin
   if username_input is null or username_input !~ '^[a-z0-9._]{1,30}$' then
     return jsonb_build_object('stage','invalid');
   end if;
-  if member_region is null then raise exception 'Invalid member context'; end if;
+  if member_region is null or member_prefecture is null then raise exception 'Invalid member context'; end if;
   select purpose,audience into invite_purpose,invite_audience
     from pilot.invites where hash=invite_hash and expires_at>clock_timestamp() and purpose='zoom';
   if not found then
@@ -55,11 +55,30 @@ begin
       returning purpose,audience into invite_purpose,invite_audience;
   end if;
   if not found then return jsonb_build_object('stage','invite_invalid'); end if;
+  -- Existing region keys retain the area selected in the original administrator UI.
+  invite_audience := case invite_audience
+    when 'region:hokkaido' then 'region:area:北海道'
+    when 'region:tohoku' then 'region:area:東北'
+    when 'region:kanto' then 'region:area:関東'
+    when 'region:chubu' then 'region:area:中部'
+    when 'region:kinki' then 'region:area:近畿'
+    when 'region:chugoku' then 'region:area:中国'
+    when 'region:shikoku' then 'region:area:四国'
+    when 'region:kyushu_okinawa' then 'region:area:九州・沖縄'
+    else invite_audience end;
   stage := case
     when member_part is null then 'missing'
     when invite_audience='clarinet' and member_part not like 'クラリネット%' then 'wrong_part'
     when invite_audience like 'part:%' and (member_part='' or member_part<>substring(invite_audience from 6)) then 'wrong_part'
-    when invite_audience like 'region:%' and (member_region='' or member_region<>substring(invite_audience from 8)) then 'wrong_region'
+    when invite_audience like 'region:pref:%' then
+      case when member_prefecture <> '' and invite_audience = 'region:pref:' || member_prefecture
+        then 'reached' else 'wrong_region' end
+    when invite_audience = 'region:area:東海' then
+      case when member_region = '東海' or member_prefecture in ('静岡','愛知','岐阜','三重')
+        then 'reached' else 'wrong_region' end
+    when invite_audience like 'region:%' then
+      case when member_region <> '' and invite_audience = 'region:area:' || member_region
+        then 'reached' else 'wrong_region' end
     when invite_audience not in ('all','clarinet') and invite_audience not like 'part:%'
       and invite_audience not like 'region:%' then 'invalid'
     when invite_audience is null then 'invalid'
@@ -104,8 +123,8 @@ begin
     'instrument_code',instrument_code,'part_code',part_code));
 end $function$;
 revoke all on function public.pilot_room_preflight(text) from public, anon, authenticated;
-revoke all on function public.pilot_room_entry_v3(text,text,uuid,text,text) from public, anon, authenticated;
+revoke all on function public.pilot_room_entry_v3(text,text,uuid,text,text,text) from public, anon, authenticated;
 grant execute on function public.pilot_room_preflight(text) to service_role;
-grant execute on function public.pilot_room_entry_v3(text,text,uuid,text,text) to service_role;
+grant execute on function public.pilot_room_entry_v3(text,text,uuid,text,text,text) to service_role;
 notify pgrst, 'reload schema';
 commit;
