@@ -157,6 +157,28 @@ async function main(){
   csv=base.replace('東京,東京,関東',',,');
   await stage('removed region','other',11,'wrong_region');
   await stage('removed region still normal','other',1,'reached');
+  csv=base+'ab12.c_d,オーボエ,現役,,,,\n'+'1,オーボエ,現役,,,,\n'+'k,オーボエ,現役,,,,\n';
+  await stage('fullwidth username','　＠Ａｂ１２．Ｃ＿Ｄ　',1,'reached');
+  await stage('ASCII exact match','@AB12.C_D',1,'reached');
+  await stage('not a prefix match','ab12.c',1,'missing');
+  for (const [i,value] of ['①','K','ﬂ','Ⓐ','㍿','@@demo','ab-c','a b','a'.repeat(31),''].entries())
+    await check('invalid username '+i,async()=>{const before=reads;
+      assert.equal((await call(value)).status,400);assert.equal(reads,before);});
+  await stage('30 characters accepted','a'.repeat(30),1,'missing');
+  await check('duplicate after width folding',async()=>{
+    csv=base+'ＤＥＭＯ,オーボエ,現役,,,,\n';assert.equal((await call('demo',9)).status,503);
+    assert.equal(await remaining(9),1);
+  });
+  await check('unapproved CSV character rejected',async()=>{
+    csv=base+'①,オーボエ,現役,,,,\n';assert.equal((await call('demo',9)).status,503);
+  });
+  await check('issuer execution denied for browser roles',async()=>{
+    for(const role of ['anon','authenticated']){
+      await db.exec('set role '+role);
+      await assert.rejects(db.query("select public.pilot_issue_invite('mock','x','all',1)"),/permission denied/);
+      await db.exec('reset role');
+    }
+  });
   console.log('PASS total',passed);
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1}).finally(()=>db.close());
