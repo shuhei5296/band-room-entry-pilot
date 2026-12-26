@@ -151,7 +151,8 @@
           join.hidden = false;
           result.textContent = '✅ 名簿照合が完了しました！';
           // The Edge function normalizes this same request value before checking the roster.
-          const matchedUsername = username.normalize('NFKC').trim().replace(/^@/, '').toLowerCase();
+          const matchedUsername = username.replace(/[Ａ-Ｚａ-ｚ０-９＠．＿]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .trim().replace(/^@/, '').replace(/[A-Z]/g, ch => ch.toLowerCase());
           if (/^[a-z0-9._]{1,30}$/.test(matchedUsername)) {
             const partPrefix = partPrefixes.get(data.part_code);
             const prefix = partPrefix ?? instrumentPrefixes.get(data.instrument_code) ?? '';
